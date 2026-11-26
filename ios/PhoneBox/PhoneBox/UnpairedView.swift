@@ -3,18 +3,17 @@ import PhoneBoxKit
 
 struct UnpairedView: View {
     @EnvironmentObject private var pairing: PairingStore
-    @State private var pendingLink: PairLink?
     @State private var showScanner = false
     @State private var showPaste = false
     @State private var pastedLink = ""
 
     var body: some View {
         Group {
-            if let link = pendingLink {
+            if let link = pairing.pendingLink {
                 PairConfirmationView(
                     link: link,
                     busy: pairing.isPairing,
-                    onCancel: { pendingLink = nil },
+                    onCancel: { pairing.pendingLink = nil },
                     onConfirm: { startPairing(link) }
                 )
             } else {
@@ -186,13 +185,13 @@ struct UnpairedView: View {
         }
         pairing.errorMessage = nil
         pastedLink = ""
-        pendingLink = link
+        pairing.pendingLink = link
     }
 
     private func startPairing(_ link: PairLink) {
         Task { @MainActor in
             await pairing.pair(with: link)
-            if pairing.computer == nil { pendingLink = nil }
+            if pairing.computer == nil { pairing.pendingLink = nil }
         }
     }
 }

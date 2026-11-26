@@ -9,6 +9,7 @@ final class PairingStore: ObservableObject {
     @Published private(set) var computer: PairedComputer?
     @Published private(set) var isPairing = false
     @Published var errorMessage: String?
+    @Published var pendingLink: PairLink?
 
     private let keychain: KeychainStore
 
@@ -16,6 +17,12 @@ final class PairingStore: ObservableObject {
         let store = KeychainStore()
         keychain = store
         computer = store.load()
+    }
+
+    func handleIncomingURL(_ url: URL) {
+        guard computer == nil, let link = PairLink(url: url) else { return }
+        errorMessage = nil
+        pendingLink = link
     }
 
     func pair(with link: PairLink) async {
@@ -28,6 +35,7 @@ final class PairingStore: ObservableObject {
             let paired = try await PairingService().claim(link: link)
             try keychain.save(paired)
             computer = paired
+            pendingLink = nil
         } catch let error as PairingError {
             errorMessage = error.errorDescription
         } catch {
@@ -39,5 +47,6 @@ final class PairingStore: ObservableObject {
         keychain.delete()
         computer = nil
         errorMessage = nil
+        pendingLink = nil
     }
 }

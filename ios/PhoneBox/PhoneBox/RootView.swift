@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import PhoneBoxKit
 
 struct RootView: View {
@@ -52,6 +53,12 @@ private struct PanelScreen: View {
                 showingOptions = false
                 pairing.forget()
             }
+        }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
         }
     }
 }

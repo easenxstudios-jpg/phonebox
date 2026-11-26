@@ -67,3 +67,61 @@ jobs:
         with:
           name: phonebox-ios-simulator
           path: ios/PhoneBox/build/Build/Products/Debug-iphonesimulator/PhoneBox.app
+
+  ipa:
+    name: iOS Sideload IPA (unsigned)
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Show the Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Pairing and proxy unit tests (no Xcode needed)
+        run: swift test --package-path ios/PhoneBox/PhoneBoxKit
+
+      - name: Generate the Xcode project
+        working-directory: ios/PhoneBox
+        run: xcodegen generate
+
+      - name: Build unsigned device app (Release iphoneos)
+        working-directory: ios/PhoneBox
+        run: |
+          xcodebuild \
+            -project PhoneBox.xcodeproj \
+            -scheme PhoneBox \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned .ipa for sideloading
+        working-directory: ios/PhoneBox
+        run: |
+          set -eu
+          app="build/Build/Products/Release-iphoneos/PhoneBox.app"
+          test -f "$app/Info.plist"
+          test -f "$app/PhoneBox"
+          test -f "$app/PanelShim.js"
+          test -f "$app/www/index.html"
+          test -f "$app/www/main.js"
+          test -f "$app/www/widgets/basic.js"
+          test -f "$app/www/style.css"
+          rm -rf build/ipa Payload
+          mkdir -p build/ipa/Payload
+          cp -R "$app" build/ipa/Payload/PhoneBox.app
+          (cd build/ipa && ditto -c -k --sequesterRsrc --keepParent Payload ../PhoneBox-ios-unsigned.ipa)
+          ls -lh build/PhoneBox-ios-unsigned.ipa
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phonebox-ios-ipa
+          path: ios/PhoneBox/build/PhoneBox-ios-unsigned.ipa
